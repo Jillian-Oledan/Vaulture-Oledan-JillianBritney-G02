@@ -38,6 +38,7 @@ def wrap_dek(kek: bytes, dek: bytes) -> bytes:
 
 #----Recover the DEK from the wrapped blob. Raises on wrong password.
 def unwrap_dek(kek: bytes, wrapped: bytes) -> bytes:
+    wrapped = bytes(wrapped)
     nonce, ciphertext = wrapped[:12], wrapped[12:]
     aesgcm = AESGCM(kek)
     return aesgcm.decrypt(nonce, ciphertext, None)
@@ -54,6 +55,7 @@ def encrypt_entry(dek: bytes, plaintext: str) -> bytes:
 
 #----Decrypt a vault entry. Raises on wrong DEK.
 def decrypt_entry(dek: bytes, blob: bytes) -> str:
+    blob = bytes(blob)
     nonce, ciphertext = blob[:12], blob[12:]
     aesgcm = AESGCM(dek)
     return aesgcm.decrypt(nonce, ciphertext, None).decode()

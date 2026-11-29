@@ -14,8 +14,6 @@ class User(AbstractUser):
     role = models.CharField(max_length=10, choices=ROLES, default=CUSTOMER)
     contact_number = models.CharField(max_length=20, blank=True)
     photo = models.ImageField(upload_to="profiles/", blank=True, null=True)
-    kdf_salt = models.CharField(max_length=64, blank=True)
-    master_key_check = models.TextField(blank=True)
 
     # Master key material
     kdf_salt = models.CharField(max_length=64, blank=True)
@@ -49,6 +47,11 @@ class User(AbstractUser):
         kek = derive_kek(master_password, bytes.fromhex(self.kdf_salt))
         return unwrap_dek(kek, self.master_key_check)
 
+    def ensure_master_key(self, master_password: str) -> bytes:
+        if not self.kdf_salt or not self.master_key_check:
+            self.set_master_key_material(master_password)
+        return self.unlock(master_password)   
+
     def change_master_key(self, old_password: str, new_password: str):
         dek = self.unlock(old_password)
         salt = os.urandom(16)
@@ -59,10 +62,11 @@ class User(AbstractUser):
         self.save()
     
     #-----------------------------------------------------------------------------------------------
-
+    
     @property
     def is_admin_role(self):
         return self.role == self.ADMIN
+
 
 class VaultEntry(models.Model):
     TYPES = [("login", "Login"), ("note", "Secure note")]
