@@ -1,9 +1,10 @@
 import json
 import os
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from .crypto import derive_kek, unwrap_dek, encrypt_entry, decrypt_entry, generate_dek, wrap_dek
 from .decorators import role_required
 from .forms import RegisterForm, ProfileForm
@@ -12,21 +13,17 @@ from .models import User, VaultEntry
 #--- Helpers ---
 
 def _unlock(request):
-    u, pw = request.user, request.session.get("master_password", "")
-    if not pw:
-        return None
-    if not u.kdf_salt:
-        salt = os.urandom(16)
-        kek = derive_kek(pw, salt)
-        dek = generate_dek()
-        u.kdf_salt = salt.hex()
-        u.master_key_check = wrap_dek(kek, dek)
-        u.save(update_fields=["kdf_salt", "master_key_check"])
-        return dek
+    h = request.session.get("dek", "")
     try:
-        return unwrap_dek(derive_kek(pw, bytes.fromhex(u.kdf_salt)), u.master_key_check)
-    except Exception:
+        return bytes.fromhex(h) if h else None
+    except ValueError:
         return None
+
+
+def _session_expired(request):
+    logout(request)
+    messages.error(request, "Session expired. Please log in again.")
+    return redirect("login")
 
 
 def _decrypt(dek, entry):
@@ -67,8 +64,16 @@ def login_view(request):
         user = User.objects.filter(username=ident, role=User.ADMIN).first() \
             or User.objects.filter(email__iexact=ident, role=User.CUSTOMER).first()
         if user and user.is_active and user.check_password(pw):
+            dek = None
+            if user.role == User.CUSTOMER:
+                try:
+                    dek = user.ensure_master_key(pw)
+                except Exception:
+                    messages.error(request, "Could not unlock your vault.")
+                    return render(request, "accounts/login.html")
             login(request, user)
-            request.session["master_password"] = pw
+            if dek is not None:
+                request.session["dek"] = dek.hex()
             messages.success(request, f"Welcome, {user.username}!")
             return redirect(request.GET.get("next") or "dashboard")
         messages.error(request, "Invalid credentials.")

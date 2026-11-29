@@ -14,8 +14,6 @@ class User(AbstractUser):
     role = models.CharField(max_length=10, choices=ROLES, default=CUSTOMER)
     contact_number = models.CharField(max_length=20, blank=True)
     photo = models.ImageField(upload_to="profiles/", blank=True, null=True)
-    kdf_salt = models.CharField(max_length=64, blank=True)
-    master_key_check = models.TextField(blank=True)
 
     # Master key material
     kdf_salt = models.CharField(max_length=64, blank=True)
@@ -59,10 +57,11 @@ class User(AbstractUser):
         self.save()
     
     #-----------------------------------------------------------------------------------------------
-
+    
     @property
     def is_admin_role(self):
         return self.role == self.ADMIN
+
 
 class VaultEntry(models.Model):
     TYPES = [("login", "Login"), ("note", "Secure note")]
