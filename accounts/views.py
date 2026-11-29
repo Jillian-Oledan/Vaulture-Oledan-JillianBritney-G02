@@ -1,16 +1,20 @@
 import json
-import os
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from .crypto import derive_kek, unwrap_dek, encrypt_entry, decrypt_entry, generate_dek, wrap_dek
+from django.views.decorators.http import require_POST
+from .crypto import encrypt_entry, decrypt_entry
 from .decorators import role_required
-from .forms import RegisterForm, ProfileForm
+from .forms import RegisterForm, ProfileForm, EntryForm
 from .models import User, VaultEntry
-
-#--- Helpers ---
 
 def _unlock(request):
     h = request.session.get("dek", "")
@@ -19,12 +23,10 @@ def _unlock(request):
     except ValueError:
         return None
 
-
 def _session_expired(request):
     logout(request)
     messages.error(request, "Session expired. Please log in again.")
     return redirect("login")
-
 
 def _decrypt(dek, entry):
     try:
@@ -32,28 +34,27 @@ def _decrypt(dek, entry):
     except Exception:
         return None
 
+def _to_int(v):
+    v = str(v or "")
+    return int(v) if v.isascii() and v.isdigit() and len(v) <= 9 else None
 
-def _user_meta(user):
-    return {"kdf_salt": user.kdf_salt,
-            "key_check": user.master_key_check.hex() if user.master_key_check else ""}
-
-
-# --- Auth ---
-
-def home(request):
-    return redirect("dashboard" if request.user.is_authenticated else "login")
-
+def _flash_errors(request, form):
+    for field, errs in form.errors.items():
+        label = "" if field == "__all__" else f"{form.fields[field].label or field.replace('_', ' ').title()}: "
+        for e in errs:
+            messages.error(request, label + e)
 
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     form = RegisterForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Account created! Please log in.")
-        return redirect("login")
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Account created! Please log in.")
+            return redirect("login")
+        messages.error(request, "Please fix the errors below.")
     return render(request, "accounts/register.html", {"form": form})
-
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -75,11 +76,12 @@ def login_view(request):
             if dek is not None:
                 request.session["dek"] = dek.hex()
             messages.success(request, f"Welcome, {user.username}!")
-            return redirect(request.GET.get("next") or "dashboard")
-        
+            nxt = request.POST.get("next") or request.GET.get("next", "")
+            if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+                nxt = ""
+            return redirect(nxt or "dashboard")
         messages.error(request, "Invalid credentials.")
     return render(request, "accounts/login.html")
-
 
 def logout_view(request):
     if request.method == "POST":
@@ -88,145 +90,137 @@ def logout_view(request):
         messages.success(request, "You have been logged out.")
     return redirect("login")
 
-
-# --- Dashboards ---
-
 @login_required
 def dashboard_redirect(request):
     return redirect("admin_dashboard" if request.user.role == User.ADMIN else "customer_dashboard")
 
-
 @role_required("admin")
 def admin_dashboard(request):
-    users = User.objects.all()
+    counts = User.objects.aggregate(
+        total=Count("id"),
+        admins=Count("id", filter=Q(role=User.ADMIN)),
+        customers=Count("id", filter=Q(role=User.CUSTOMER)))
     return render(request, "dashboards/admin.html", {
-        "users": users,
-        "total": users.count(),
-        "admins": users.filter(role=User.ADMIN).count(),
-        "customers": users.filter(role=User.CUSTOMER).count(),
-    })
-
+        "users": User.objects.order_by("-date_joined"), **counts})
 
 @role_required("customer")
 def customer_dashboard(request):
-    # raise Exception("test 500")  <- for testing purposes
     dek = _unlock(request)
     if dek is None:
-        messages.error(request, "Session expired. Please log in again.")
-        return redirect("login")
-
+        return _session_expired(request)
     entries = [{"entry": e, "data": d} for e in request.user.vault_entries.all()
                if (d := _decrypt(dek, e)) is not None]
     return render(request, "dashboards/customer.html", {"entries": entries})
-
-
-# --- Entries ---
 
 @role_required("customer")
 def entry_form(request):
     dek = _unlock(request)
     if dek is None:
-        return redirect("login")
-
+        return _session_expired(request)
     editing = None
     if request.GET.get("edit"):
-        e = get_object_or_404(VaultEntry, pk=request.GET["edit"], user=request.user)
-        if (data := _decrypt(dek, e)) is not None:
-            editing = {"entry": e, "data": data}
-
+        pk = _to_int(request.GET["edit"])
+        if pk is None:
+            raise Http404
+        e = get_object_or_404(VaultEntry, pk=pk, user=request.user)
+        data = _decrypt(dek, e)
+        if data is None:
+            messages.error(request, "Could not decrypt this entry.")
+            return redirect("customer_dashboard")
+        editing = {"entry": e, "data": data}
     if request.method == "POST":
-        p = request.POST
-        blob = encrypt_entry(dek, json.dumps({k: p.get(k, "") for k in ("username", "password", "url", "notes")}))
-        title = p.get("title", "").strip()[:100]
-        etype = p.get("entry_type", "login")
-
-        if editing:
-            editing["entry"].title = title
-            editing["entry"].entry_type = etype
-            editing["entry"].encrypted_data = blob
-            editing["entry"].save()
-            messages.success(request, "Entry updated.")   
-        else:
-            VaultEntry.objects.create(user=request.user, title=title, entry_type=etype, encrypted_data=blob)
-            messages.success(request, "Entry added.")
-        return redirect("customer_dashboard")
-
-    return render(request, "dashboards/entry_form.html", {"editing": editing})
-
+        form = EntryForm(request.POST)
+        if form.is_valid():
+            c = form.cleaned_data
+            blob = encrypt_entry(dek, json.dumps({k: c[k] for k in ("username", "password", "url", "notes")}))
+            if editing:
+                e = editing["entry"]
+                e.title, e.entry_type, e.encrypted_data = c["title"], c["entry_type"], blob
+                e.save()
+                messages.success(request, "Entry updated.")
+            else:
+                VaultEntry.objects.create(user=request.user, title=c["title"], entry_type=c["entry_type"], encrypted_data=blob)
+                messages.success(request, "Entry added.")
+            return redirect("customer_dashboard")
+        _flash_errors(request, form)
+    return render(request, "dashboards/entry_form.html", {"editing": editing, "posted": request.POST or None})
 
 @role_required("customer")
+@require_POST
 def entry_delete(request):
-    if request.method == "POST":
-        get_object_or_404(VaultEntry, pk=request.POST.get("id"), user=request.user).delete()
-        messages.success(request, "Entry deleted.")
+    get_object_or_404(VaultEntry, pk=_to_int(request.POST.get("id")), user=request.user).delete()
+    messages.success(request, "Entry deleted.")
     return redirect("customer_dashboard")
-
 
 @role_required("customer")
 def entry_detail(request, pk):
     dek = _unlock(request)
     if dek is None:
-        return redirect("login")
-
+        return _session_expired(request)
     e = get_object_or_404(VaultEntry, pk=pk, user=request.user)
     if (data := _decrypt(dek, e)) is None:
         messages.error(request, "Could not decrypt entry.")
         return redirect("customer_dashboard")
     return render(request, "dashboards/entry_detail.html", {"entry": e, "data": data})
 
-
-# --- Profile ---
-
 @login_required
 def profile_view(request):
-    return render(request, "accounts/profile.html", {"meta": _user_meta(request.user)})
-
+    return render(request, "accounts/profile.html")
 
 @login_required
 def profile_edit(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Profile updated.")
-        return redirect("profile")
+    if request.method == "POST":
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated.")
+            return redirect("profile")
+        messages.error(request, "Please fix the errors below.")
     return render(request, "accounts/profile_edit.html", {"form": form})
 
-
-# --- Change credentials ---
-
 @role_required("customer")
+@require_POST
 def change_master_key(request):
-    if request.method == "POST":
-        old, new, new2 = (request.POST.get(k, "") for k in ("old_password", "new_password", "new_password2"))
-        if len(new) < 10:
-            messages.error(request, "New password must be at least 10 characters.")
-        elif new != new2:
-            messages.error(request, "New passwords don't match.")
+    old, new, new2 = (request.POST.get(k, "") for k in ("old_password", "new_password", "new_password2"))
+    u = request.user
+    if not u.verify_master_key(old):
+        messages.error(request, "Current password is incorrect.")
+    elif new != new2:
+        messages.error(request, "New passwords don't match.")
+    elif new == old:
+        messages.error(request, "New password must be different.")
+    else:
+        try:
+            validate_password(new, u)
+        except ValidationError as e:
+            for m in e.messages:
+                messages.error(request, m)
         else:
-            try:
-                request.user.change_master_key(old, new)
-                request.user.set_password(new)
-                request.user.save()
-                update_session_auth_hash(request, request.user)
-                messages.success(request, "Password changed.")
-            except Exception:
-                messages.error(request, "Current password is incorrect.")
+            with transaction.atomic():
+                u.change_master_key(old, new)
+                u.set_password(new)
+                u.save(update_fields=["password"])
+            update_session_auth_hash(request, u)
+            messages.success(request, "Password changed.")
     return redirect("profile")
 
-
 @role_required("customer")
+@require_POST
 def change_email(request):
-    if request.method == "POST":
-        email = request.POST.get("new_email", "").strip().lower()
-        if not email or "@" not in email:
-            messages.error(request, "Invalid email address.")
-        elif User.objects.filter(email=email).exclude(pk=request.user.pk).exists():
-            messages.error(request, "That email is already in use.")
-        elif not request.user.verify_master_key(request.POST.get("password", "")):
-            messages.error(request, "Incorrect password.")
-        else:
-            request.user.email = email
-            request.user.save(update_fields=["email"])
-            logout(request)
-            messages.success(request, "Email changed. Please log in with your new email.")
-    return redirect("login")   
+    email = request.POST.get("new_email", "").strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, "Enter a valid email address.")
+        return redirect("profile")
+    if User.objects.filter(email__iexact=email).exclude(pk=request.user.pk).exists():
+        messages.error(request, "That email is already in use.")
+    elif not request.user.verify_master_key(request.POST.get("password", "")):
+        messages.error(request, "Incorrect password.")
+    else:
+        request.user.email = email
+        request.user.save(update_fields=["email"])
+        logout(request)
+        messages.success(request, "Email changed. Please log in with your new email.")
+        return redirect("login")
+    return redirect("profile")   

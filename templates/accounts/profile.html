@@ -10,7 +10,7 @@
     <p><strong>Member since:</strong> {{ user.date_joined|date:"F Y" }}</p>
   </div>
 
-  {% if meta.kdf_salt %}
+  {% if user.role == 'customer' %}   
   <details style="margin-top:16px">
     <summary class="btn btn-outline" style="cursor:pointer; list-style:none; width:100%; text-align:center; padding:8px 16px;">Change email</summary>
 
