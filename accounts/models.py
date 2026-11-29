@@ -47,6 +47,11 @@ class User(AbstractUser):
         kek = derive_kek(master_password, bytes.fromhex(self.kdf_salt))
         return unwrap_dek(kek, self.master_key_check)
 
+    def ensure_master_key(self, master_password: str) -> bytes:
+        if not self.kdf_salt or not self.master_key_check:
+            self.set_master_key_material(master_password)
+        return self.unlock(master_password)   
+
     def change_master_key(self, old_password: str, new_password: str):
         dek = self.unlock(old_password)
         salt = os.urandom(16)

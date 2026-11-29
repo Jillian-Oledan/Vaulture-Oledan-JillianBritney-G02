@@ -76,13 +76,14 @@ def login_view(request):
                 request.session["dek"] = dek.hex()
             messages.success(request, f"Welcome, {user.username}!")
             return redirect(request.GET.get("next") or "dashboard")
+        
         messages.error(request, "Invalid credentials.")
     return render(request, "accounts/login.html")
 
 
 def logout_view(request):
     if request.method == "POST":
-        request.session.pop("master_password", None)
+        request.session.pop("dek", None)
         logout(request)
         messages.success(request, "You have been logged out.")
     return redirect("login")
@@ -205,7 +206,7 @@ def change_master_key(request):
                 request.user.change_master_key(old, new)
                 request.user.set_password(new)
                 request.user.save()
-                request.session["master_password"] = new
+                update_session_auth_hash(request, request.user)
                 messages.success(request, "Password changed.")
             except Exception:
                 messages.error(request, "Current password is incorrect.")
