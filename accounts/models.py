@@ -3,6 +3,7 @@ import os
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings
+from django.core.validators import MinLengthValidator, RegexValidator
 
 from accounts.crypto import generate_dek, derive_kek, unwrap_dek, wrap_dek
 
@@ -12,7 +13,8 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=ROLES, default=CUSTOMER)
-    contact_number = models.CharField(max_length=20, blank=True)
+    contact_number = models.CharField(max_length=20, blank=True,
+                                        validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", "Enter a valid contact number.")])   
     photo = models.ImageField(upload_to="profiles/", blank=True, null=True)
 
     # Master key material
@@ -60,7 +62,12 @@ class User(AbstractUser):
         self.kdf_salt = salt.hex()
         self.master_key_check = wrap_dek(kek, dek)
         self.save()
-    
+
+    def ensure_master_key(self, master_password: str) -> bytes:
+        if not self.kdf_salt or not self.master_key_check:
+            self.set_master_key_material(master_password)
+        return self.unlock(master_password)   
+        
     #-----------------------------------------------------------------------------------------------
     
     @property
@@ -71,7 +78,7 @@ class User(AbstractUser):
 class VaultEntry(models.Model):
     TYPES = [("login", "Login"), ("note", "Secure note")]
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="vault_entries")
-    title = models.CharField(max_length=100)
+    title = models.CharField(max_length=100, validators=[MinLengthValidator(2)])
     entry_type = models.CharField(max_length=20, choices=TYPES, default="login")
     encrypted_data = models.BinaryField()
     created_at = models.DateTimeField(auto_now_add=True)

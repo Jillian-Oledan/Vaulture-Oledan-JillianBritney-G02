@@ -27,11 +27,11 @@
               href="{% url 'entry_detail' item.entry.id %}">View</a>
             <a class="btn btn-outline" style="padding:4px 10px; font-size:.8rem"
               href="{% url 'entry_form' %}?edit={{ item.entry.id }}">Edit</a>
-            <form method="post" action="{% url 'entry_delete' %}" style="display:inline">
+            <form method="post" action="{% url 'entry_delete' %}" style="display:inline"
+                  onsubmit="return confirm('Delete this entry? This cannot be undone.')">
               {% csrf_token %}
               <input type="hidden" name="id" value="{{ item.entry.id }}">
-              <button class="btn btn-outline" style="padding:4px 10px; font-size:.8rem; color:var(--danger); border-color:var(--danger)"
-                      onclick="return confirm('Delete this entry?')">Delete</button>
+              <button class="btn btn-outline" style="padding:4px 10px; font-size:.8rem; color:var(--danger); border-color:var(--danger)">Delete</button>
             </form>
           </td>
         </tr>
@@ -43,4 +43,4 @@
     {% endif %}
   </div>
 </div>
-{% endblock %}   
+{% endblock %}
