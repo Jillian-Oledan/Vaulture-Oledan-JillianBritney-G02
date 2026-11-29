@@ -25,3 +25,10 @@ A simple web-based password manager built with Django. Users store their private
 ## Tech stack
 
 Django (backend and templates), PostgreSQL via Supabase, Web Crypto API, HTML/CSS.
+
+
+## Running the tests
+.venv\Scripts\activate
+pip install -r requirements.txt
+python manage.py test
+# DB host cannot create test_<name> (e.g. Supabase pooler, port 6543)? Use the direct connection (port 5432) in .env.
