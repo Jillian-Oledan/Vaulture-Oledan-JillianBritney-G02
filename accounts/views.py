@@ -109,6 +109,7 @@ def admin_dashboard(request):
 
 @role_required("customer")
 def customer_dashboard(request):
+    # raise Exception("test 500")  <- for testing purposes
     dek = _unlock(request)
     if dek is None:
         messages.error(request, "Session expired. Please log in again.")
