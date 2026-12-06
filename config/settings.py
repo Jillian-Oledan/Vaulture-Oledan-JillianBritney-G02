@@ -12,9 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 import sys
-load_dotenv()
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
