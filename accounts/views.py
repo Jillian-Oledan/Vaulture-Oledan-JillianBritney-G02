@@ -163,6 +163,19 @@ def entry_detail(request, pk):
         return redirect("customer_dashboard")
     return render(request, "dashboards/entry_detail.html", {"entry": e, "data": data})
 
+
+@role_required("customer")
+@require_POST
+def delete_account(request):
+    user = request.user
+    user.vault_entries.all().delete()
+    request.session.pop("dek", None)
+    logout(request)
+    user.delete()
+    messages.success(request, "Account deleted.")
+    return redirect("login")   
+
+
 @login_required
 def profile_view(request):
     return render(request, "accounts/profile.html")

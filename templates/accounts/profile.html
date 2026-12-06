@@ -61,6 +61,23 @@
       </form>
     </div>
   </details>
+
+    <details style="margin-top:16px">
+    <summary class="btn btn-outline" style="cursor:pointer; list-style:none; width:100%; text-align:center; padding:8px 16px; color:#c0392b;">Delete account</summary>
+
+    <div class="card" style="margin-top:12px">
+      <form method="post" action="{% url 'delete_account' %}" class="form"
+            onsubmit="return confirm('This will permanently delete your account and all vault entries. Are you sure?')">
+        {% csrf_token %}
+
+        <div class="warning">
+          <strong>Warning:</strong> This permanently deletes your account and all vault entries. This cannot be undone.
+        </div>
+
+        <button class="btn" type="submit" style="background:#c0392b; color:#fff;">Yes, delete my account</button>
+      </form>
+    </div>
+  </details>   
   {% endif %}
 </div>
 {% endblock %}
