@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ARGON2_TIME_COST = 3
 ARGON2_MEMORY_COST = 32 * 1024  # 32 MB ~ 65536 KiB
-ARGON2_PARALLELISM = 4
+ARGON2_PARALLELISM = 2
 
 
 #----Derive a 256-bit key-encryption-key from the master password.
