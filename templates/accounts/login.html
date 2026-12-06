@@ -7,7 +7,7 @@
 <form method="post" action="{% url 'login' %}" class="form" novalidate>
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.GET.next }}">
-  <p><label for="identifier">Email or username</label><input id="identifier" name="identifier" autocomplete="username" required autofocus></p>
+  <p><label for="identifier">Email</label><input id="identifier" name="identifier" autocomplete="username" required autofocus></p>
   <p><label for="password">Master password</label><input id="password" name="password" type="password" autocomplete="current-password" required></p>
   <button class="btn btn-block">Log in</button>
 </form>
