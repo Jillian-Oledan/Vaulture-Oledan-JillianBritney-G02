@@ -1,19 +1,30 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Vaulture{% endblock %}</title>
+  <title>{% block title %}Vaulture{% endblock %} · Vaulture</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-<div class="guest">
-  <a class="guest-logo" href="/">Vaulture</a>
-  {% if messages %}
+<div class="auth-split">
+  <aside class="auth-side">
+    <a class="brand" href="/"><img src="{% static 'img/logo.svg' %}" alt="">Vaulture</a>
+    <h2>Your vault. Your key.</h2>
+    <img class="art" src="{% static 'img/vault-hero.svg' %}" alt="">
+    <ul>
+      <li>Encrypted. Only you can unlock it.</li>
+      <li>No back door, no recovery, no exceptions.</li>
+    </ul>
+  </aside>
+  <section class="formside"><div class="authbox {% block boxclass %}{% endblock %}">
     {% for m in messages %}<div class="alert {{ m.tags }}">{{ m }}</div>{% endfor %}
-  {% endif %}
-  <div class="auth-wrap">{% block content %}{% endblock %}</div>
+    {% block content %}{% endblock %}
+  </div></section>
 </div>
+<script>document.querySelectorAll(".alert").forEach(function(a){a.title="Click to dismiss";a.onclick=function(){a.remove()}})</script>
 </body>
-</html>   
+</html>

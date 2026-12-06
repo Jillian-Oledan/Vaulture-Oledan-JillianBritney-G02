@@ -1,21 +1,30 @@
 {% extends "base.html" %}
 {% block title %}{{ entry.title }}{% endblock %}
 {% block content %}
-<div class="container" style="max-width: 700px;">
+<div class="narrow" style="margin:0 auto">
+  <p><a href="{% url 'customer_dashboard' %}">&larr; Back to vault</a></p>
   <div class="card">
-    <h2 style="margin-top:0">{{ entry.title }}</h2>
-    <p class="sub">{{ entry.get_entry_type_display }}</p>
-
-    <div class="info-row"><span>Username</span><span>{{ data.username|default:"—" }}</span></div>
-    <div class="info-row"><span>Password</span><span>{{ data.password|default:"—" }}</span></div>
-    <div class="info-row"><span>URL</span><span>{{ data.url|default:"—" }}</span></div>
-    <div class="info-row"><span>Notes</span><span>{{ data.notes|default:"—" }}</span></div>
-    <div class="info-row"><span>Last updated</span><span>{{ entry.updated_at|date:"M j, Y H:i" }}</span></div>
-
-    <div style="display:flex; gap:8px; margin-top:16px;">
-      <a class="btn btn-outline" href="{% url 'entry_form' %}?edit={{ entry.id }}">Edit</a>
+    <div class="item" style="margin-bottom:10px">
+      <span class="tile {{ entry.entry_type }}" style="width:46px;height:46px;font-size:1.3rem">{{ entry.title|first }}</span>
+      <div><h2 style="margin:0">{{ entry.title }}</h2><span class="pill {{ entry.entry_type }}">{{ entry.get_entry_type_display }}</span></div>
+    </div>
+    <div class="info-row"><span class="info-label">Username</span><span class="info-val">{{ data.username|default:"—" }}</span></div>
+    <div class="info-row"><span class="info-label">Password</span>
+      {% if data.password %}<span class="info-val mono" id="secret" data-secret="{{ data.password }}">••••••••••</span>
+      <span class="info-tools"><button class="btn-ghost" type="button" id="reveal">Show</button><button class="btn-ghost" type="button" id="copy">Copy</button></span>
+      {% else %}<span class="info-val">—</span>{% endif %}</div>
+    <div class="info-row"><span class="info-label">URL</span><span class="info-val">{{ data.url|default:"—" }}</span></div>
+    <div class="info-row"><span class="info-label">Notes</span><span class="info-val">{{ data.notes|default:"—"|linebreaksbr }}</span></div>
+    <div class="info-row"><span class="info-label">Last updated</span><span class="info-val">{{ entry.updated_at|date:"M j, Y H:i" }}</span></div>
+    <div class="form-actions" style="margin-top:16px">
+      <a class="btn" href="{% url 'entry_form' %}?edit={{ entry.id }}">Edit entry</a>
       <a class="btn btn-outline" href="{% url 'customer_dashboard' %}">Back</a>
     </div>
   </div>
 </div>
+<script>
+(function(){var s=document.getElementById("secret");if(!s)return;var shown=false,v=s.dataset.secret;
+document.getElementById("reveal").onclick=function(){shown=!shown;s.textContent=shown?v:"••••••••••";this.textContent=shown?"Hide":"Show"};
+document.getElementById("copy").onclick=function(){var b=this;if(navigator.clipboard){navigator.clipboard.writeText(v).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1200)})}};})();
+</script>
 {% endblock %}

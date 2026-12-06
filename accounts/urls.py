@@ -18,4 +18,5 @@ urlpatterns = [
     path("profile/edit/", views.profile_edit, name="profile_edit"),
     path("profile/change-master-key/", views.change_master_key, name="change_master_key"),
     path("profile/change-email/", views.change_email, name="change_email"),
+    path("profile/delete/", views.delete_account, name="delete_account"),
 ]   

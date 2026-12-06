@@ -75,7 +75,6 @@ def login_view(request):
             login(request, user)
             if dek is not None:
                 request.session["dek"] = dek.hex()
-            messages.success(request, f"Welcome, {user.username}!")
             nxt = request.POST.get("next") or request.GET.get("next", "")
             if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
                 nxt = ""
@@ -87,7 +86,6 @@ def logout_view(request):
     if request.method == "POST":
         request.session.pop("dek", None)
         logout(request)
-        messages.success(request, "You have been logged out.")
     return redirect("login")
 
 @login_required
@@ -162,6 +160,19 @@ def entry_detail(request, pk):
         messages.error(request, "Could not decrypt entry.")
         return redirect("customer_dashboard")
     return render(request, "dashboards/entry_detail.html", {"entry": e, "data": data})
+
+
+@role_required("customer")
+@require_POST
+def delete_account(request):
+    user = request.user
+    user.vault_entries.all().delete()
+    request.session.pop("dek", None)
+    logout(request)
+    user.delete()
+    messages.success(request, "Account deleted.")
+    return redirect("login")   
+
 
 @login_required
 def profile_view(request):

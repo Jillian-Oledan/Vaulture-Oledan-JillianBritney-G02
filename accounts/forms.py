@@ -44,21 +44,12 @@ class RegisterForm(forms.ModelForm):
         user.set_master_key_material(self.cleaned_data["master_password"])
         return user
 
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.set_password(self.cleaned_data["master_password"])
-        if commit:
-            user.save()
-        
-        user.set_master_key_material(self.cleaned_data["master_password"])
-        return user
-
 
 
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "contact_number", "photo"]
+        fields = ["first_name", "last_name", "photo"]
 
     
 
