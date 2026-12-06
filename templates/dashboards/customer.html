@@ -1,46 +1,42 @@
 {% extends "base.html" %}
-{% block title %}My Dashboard{% endblock %}
+{% load static %}
+{% block title %}My vault{% endblock %}
 {% block content %}
-<div class="container" style="max-width: 1000px;">
-  <h1 class="page-title">Hello, {{ user.username }}</h1>
-  <p class="sub">Manage your vault.</p>
-
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0">Saved credentials ({{ entries|length }})</h3>
-      <a class="btn" href="{% url 'entry_form' %}">Add Entry</a>
-    </div>
-
-    {% if entries %}
-    <table style="width:100%; margin-top:16px;">
-      <thead>
-        <tr><th>Title</th><th>Type</th><th>Username</th><th></th></tr>
-      </thead>
-      <tbody>
-        {% for item in entries %}
-        <tr>
-          <td>{{ item.entry.title }}</td>
-          <td>{{ item.entry.get_entry_type_display }}</td>
-          <td>{{ item.data.username|default:"—" }}</td>
-          <td style="white-space:nowrap">
-            <a class="btn btn-outline" style="padding:4px 10px; font-size:.8rem"
-              href="{% url 'entry_detail' item.entry.id %}">View</a>
-            <a class="btn btn-outline" style="padding:4px 10px; font-size:.8rem"
-              href="{% url 'entry_form' %}?edit={{ item.entry.id }}">Edit</a>
-            <form method="post" action="{% url 'entry_delete' %}" style="display:inline"
-                  onsubmit="return confirm('Delete this entry? This cannot be undone.')">
-              {% csrf_token %}
-              <input type="hidden" name="id" value="{{ item.entry.id }}">
-              <button class="btn btn-outline" style="padding:4px 10px; font-size:.8rem; color:var(--danger); border-color:var(--danger)">Delete</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p style="color:var(--muted); margin-top:16px;">No entries yet.</p>
-    {% endif %}
+<div class="page-head">
+  <div><p class="eyebrow">Your vault</p><h1 class="page-title">Hello, {{ user.username }}</h1>
+  <p class="sub">{{ entries|length }} saved {{ entries|length|pluralize:"entry,entries" }}, all encrypted.</p></div>
+  <a class="btn" href="{% url 'entry_form' %}">+ Add entry</a>
+</div>
+<div class="card flush">
+  {% if entries %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Type</th><th>Username</th><th></th></tr></thead>
+    <tbody>
+    {% for item in entries %}
+    <tr>
+      <td><div class="item"><span class="tile {{ item.entry.entry_type }}">{{ item.entry.title|first }}</span>
+        <a href="{% url 'entry_detail' item.entry.id %}">{{ item.entry.title }}</a></div></td>
+      <td><span class="pill {{ item.entry.entry_type }}">{{ item.entry.get_entry_type_display }}</span></td>
+      <td class="muted">{{ item.data.username|default:"—" }}</td>
+      <td class="actions">
+        <a class="btn btn-outline btn-sm" href="{% url 'entry_detail' item.entry.id %}">View</a>
+        <a class="btn btn-outline btn-sm" href="{% url 'entry_form' %}?edit={{ item.entry.id }}">Edit</a>
+        <form method="post" action="{% url 'entry_delete' %}" onsubmit="return confirm('Delete this entry? This cannot be undone.')">
+          {% csrf_token %}<input type="hidden" name="id" value="{{ item.entry.id }}">
+          <button class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">
+    <img src="{% static 'img/empty-vault.svg' %}" alt="">
+    <h3>Your vault is empty</h3>
+    <p>Save your first login or secure note. It is encrypted before it is stored.</p>
+    <a class="btn" href="{% url 'entry_form' %}">Add your first entry</a>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

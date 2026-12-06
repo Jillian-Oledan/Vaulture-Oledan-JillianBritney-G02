@@ -1,17 +1,15 @@
 {% extends "base_guest.html" %}
-{% block title %}Login{% endblock %}
+{% block title %}Log in{% endblock %}
 {% block content %}
-<div class="auth-wrap">
-  <div class="card auth-card">
-    <h2>Welcome back</h2>
-    <p class="sub">Log in to your account</p>
-    <form method="post" action="{% url 'login' %}" class="form" novalidate>
-      {% csrf_token %}
-      <p><label>Email</label><input name="identifier" required autofocus></p>
-      <p><label>Master Password</label><input name="password" type="password" required></p>
-      <button class="btn btn-block">Log in</button>
-    </form>
-    <p class="switch">No account? <a href="{% url 'register' %}">Register</a></p>
-  </div>
-</div>
+<p class="eyebrow">Welcome back</p>
+<h1>Open your vault</h1>
+<p class="sub">Login to see your encrypted data.</p>
+<form method="post" action="{% url 'login' %}" class="form" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.GET.next }}">
+  <p><label for="identifier">Email or username</label><input id="identifier" name="identifier" autocomplete="username" required autofocus></p>
+  <p><label for="password">Master password</label><input id="password" name="password" type="password" autocomplete="current-password" required></p>
+  <button class="btn btn-block">Log in</button>
+</form>
+<p class="switch">No account yet? <a href="{% url 'register' %}">Create one</a></p>
 {% endblock %}

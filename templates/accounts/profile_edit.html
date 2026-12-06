@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit profile{% endblock %}
+{% block content %}
+<div style="max-width:620px;margin:0 auto">
+  <p><a href="{% url 'profile' %}">&larr; Back to profile</a></p>
+  <div class="card">
+    <h2>Edit profile</h2>
+    <p class="sub">To change your email or password, use <em>Change email</em> or <em>Change password</em> on your profile.</p>
+    <form method="post" enctype="multipart/form-data" class="form" style="margin-top:18px" novalidate>
+      {% csrf_token %}{{ form.non_field_errors }}
+      <div class="row">
+        <p>{{ form.first_name.label_tag }}{{ form.first_name }}{{ form.first_name.errors }}</p>
+        <p>{{ form.last_name.label_tag }}{{ form.last_name }}{{ form.last_name.errors }}</p>
+      </div>
+      <p>{{ form.photo.label_tag }}{{ form.photo }}{{ form.photo.errors }}<span class="muted" style="font-size:.85rem">Max 2 MB. Photos are temporary on the free host and may reset after a redeploy.</span></p>
+      <div class="form-actions"><button class="btn" type="submit">Save profile</button><a class="btn btn-outline" href="{% url 'profile' %}">Cancel</a></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

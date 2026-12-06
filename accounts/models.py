@@ -13,8 +13,6 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=ROLES, default=CUSTOMER)
-    contact_number = models.CharField(max_length=20, blank=True,
-                                        validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", "Enter a valid contact number.")])   
     photo = models.ImageField(upload_to="profiles/", blank=True, null=True)
 
     # Master key material
@@ -61,12 +59,7 @@ class User(AbstractUser):
 
         self.kdf_salt = salt.hex()
         self.master_key_check = wrap_dek(kek, dek)
-        self.save()
-
-    def ensure_master_key(self, master_password: str) -> bytes:
-        if not self.kdf_salt or not self.master_key_check:
-            self.set_master_key_material(master_password)
-        return self.unlock(master_password)   
+        self.save() 
         
     #-----------------------------------------------------------------------------------------------
     

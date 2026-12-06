@@ -1,47 +1,38 @@
 {% extends "base.html" %}
-{% block title %}{% if editing %}Edit Entry{% else %}Add Entry{% endif %}{% endblock %}
+{% block title %}{% if editing %}Edit entry{% else %}New entry{% endif %}{% endblock %}
 {% block content %}
-<div class="container" style="max-width: 700px;">
+<div class="page-head"><div><p class="eyebrow">{% if editing %}Editing{% else %}New{% endif %}</p><h1 class="page-title">{% if editing %}Edit entry{% else %}Add an entry{% endif %}</h1></div></div>
+<div class="two">
   <div class="card">
-    <h2 style="margin-top:0">{{ editing|yesno:"Edit entry,Add entry" }}</h2>
-
     <form method="post" class="form">
       {% csrf_token %}
-
-      <p class="field">
-        <label>Title</label>
-        <input type="text" name="title" maxlength="100" required
-               value="{{ editing.data.title|default:'' }}" placeholder="e.g. Gmail">
-      </p>
-      <p class="field">
-        <label>Type</label>
-        <select name="entry_type">
-          <option value="login" {% if editing.data.entry_type == "login" %}selected{% endif %}>Login</option>
-          <option value="note" {% if editing.data.entry_type == "note" %}selected{% endif %}>Secure note</option>
+      <p><label for="t">Title</label><input id="t" type="text" name="title" maxlength="100" required placeholder="e.g. Gmail" value="{% if posted %}{{ posted.title }}{% elif editing %}{{ editing.entry.title }}{% endif %}"></p>
+      <p><label for="et">Type</label>
+        <select id="et" name="entry_type">
+          {% if posted and posted.entry_type == "note" %}
+            <option value="login">Login</option>
+            <option value="note" selected>Secure note</option>
+          {% elif editing and editing.entry.entry_type == "note" %}
+            <option value="login">Login</option>
+            <option value="note" selected>Secure note</option>
+          {% else %}
+            <option value="login" selected>Login</option>
+            <option value="note">Secure note</option>
+          {% endif %}
         </select>
-      </p>
-      <p class="field">
-        <label>Username / Email</label>
-        <input type="text" name="username" autocomplete="off"
-               value="{{ editing.data.username|default:'' }}">
-      </p>
-      <p class="field">
-        <label>Password</label>
-        <input type="text" name="password" autocomplete="off"
-               value="{{ editing.data.password|default:'' }}">
-      </p>
-      <p class="field">
-        <label>Website URL</label>
-        <input type="url" name="url" value="{{ editing.data.url|default:'' }}">
-      </p>
-      <p class="field">
-        <label>Notes</label>
-        <textarea name="notes" rows="3">{{ editing.data.notes|default:'' }}</textarea>
-      </p>
-
-      <button class="btn" type="submit">{{ editing|yesno:"Save changes,Add Entry" }}</button>
-      <a class="btn btn-outline" href="{% url 'customer_dashboard' %}">Cancel</a>
+      <div class="row">
+        <p><label for="u">Username / email</label><input id="u" type="text" name="username" autocomplete="off" value="{% if posted %}{{ posted.username }}{% elif editing %}{{ editing.data.username }}{% endif %}"></p>
+        <p><label for="pw">Password</label><span class="pw-group" style="display:block"><input id="pw" type="password" name="password" autocomplete="new-password" value="{% if posted %}{{ posted.password }}{% elif editing %}{{ editing.data.password }}{% endif %}"><button class="pw-toggle" style="font-size:.78rem;font-weight:600" type="button" onclick="var i=document.getElementById('pw');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button></span></p>
+      </div>
+      <p><label for="url">Website</label><input id="url" type="text" name="url" placeholder="example.com" value="{% if posted %}{{ posted.url }}{% elif editing %}{{ editing.data.url }}{% endif %}"></p>
+      <p><label for="n">Notes</label><textarea id="n" name="notes" rows="4">{% if posted %}{{ posted.notes }}{% elif editing %}{{ editing.data.notes }}{% endif %}</textarea></p>
+      <div class="form-actions"><button class="btn" type="submit">{% if editing %}Save changes{% else %}Add entry{% endif %}</button>
+      <a class="btn btn-outline" href="{% url 'customer_dashboard' %}">Cancel</a></div>
     </form>
   </div>
+  <aside class="note-side"><h3>What gets encrypted</h3>
+    <p>Username, password, website and notes are encrypted on the server before they reach the database.</p>
+    <p>The title stays readable so your list can load quickly, so keep it generic.</p>
+    <p>A login needs a password. A secure note needs some text.</p></aside>
 </div>
 {% endblock %}

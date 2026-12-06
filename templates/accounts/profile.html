@@ -1,83 +1,42 @@
 {% extends "base.html" %}
-{% block title %}My Profile{% endblock %}
+{% block title %}My profile{% endblock %}
 {% block content %}
-<div class="container" style="max-width: 600px;">
+<div class="narrow" style="max-width:700px;margin:0 auto">
   <div class="card">
-    <h2>{{ user.username }}</h2>
-    <p><strong>First name:</strong> {{ user.first_name|default:"—" }}</p>
-    <p><strong>Last name:</strong> {{ user.last_name|default:"—" }}</p>
-    <p><strong>Email:</strong> {{ user.email }}</p>
-    <p><strong>Member since:</strong> {{ user.date_joined|date:"F Y" }}</p>
+    <div class="hero">
+      <span class="avatar lg">{{ user.username|first }}{% if user.photo %}<img src="{{ user.photo.url }}" alt="" onerror="this.remove()">{% endif %}</span>
+      <div><p class="eyebrow">{{ user.get_role_display }}</p><h2>{{ user.first_name }} {{ user.last_name }}</h2><p class="sub">@{{ user.username }}</p>
+      <a class="btn btn-outline btn-sm" href="{% url 'profile_edit' %}">Edit profile</a></div>
+    </div>
+    <div class="facts">
+      <div><b>Email</b>{{ user.email }}</div>
+      <div><b>Member since</b>{{ user.date_joined|date:"F Y" }}</div>
+    </div>
   </div>
 
-  {% if user.role == 'customer' %}   
-  <details style="margin-top:16px">
-    <summary class="btn btn-outline" style="cursor:pointer; list-style:none; width:100%; text-align:center; padding:8px 16px;">Change email</summary>
+  {% if user.role == 'customer' %}
+  <details class="acc"><summary>Change email</summary><div class="body">
+    <form method="post" action="{% url 'change_email' %}" class="form" style="margin-top:16px">{% csrf_token %}
+      <p><label>New email</label><input type="email" name="new_email" required></p>
+      <p><label>Current password (to verify)</label><input type="password" name="password" required></p>
+      <button class="btn" type="submit">Confirm new email</button>
+    </form></div></details>
 
-    <div class="card" style="margin-top:12px">
-      <form method="post" action="{% url 'change_email' %}" class="form">
-        {% csrf_token %}
+  <details class="acc"><summary>Change password</summary><div class="body">
+    <form method="post" action="{% url 'change_master_key' %}" class="form" style="margin-top:16px">{% csrf_token %}
+      <div class="warning"><strong>Heads up.</strong> Your vault keys are re-wrapped with the new password. Make sure you remember it.</div>
+      <p><label>Current password</label><input type="password" name="old_password" required></p>
+      <p><label>New password</label><input type="password" name="new_password" required></p>
+      <p><label>Confirm new password</label><input type="password" name="new_password2" required></p>
+      <button class="btn" type="submit">Change password</button>
+    </form></div></details>
 
-        <p class="field">
-          <label>New email</label>
-          <input type="email" name="new_email" required>
-        </p>
-        <p class="field">
-          <label>Current password (to verify)</label>
-          <input type="password" name="password" required>
-        </p>
-
-        <button class="btn" type="submit">Confirm new email</button>
-      </form>
-    </div>
-  </details>
-
-  <details style="margin-top:16px">
-    <summary class="btn btn-outline" style="cursor:pointer; list-style:none; width:100%; text-align:center; padding:8px 16px;">Change password</summary>
-
-    <div class="card" style="margin-top:12px">
-      <form method="post" action="{% url 'change_master_key' %}" class="form">
-        {% csrf_token %}
-
-        <div class="warning">
-          <strong>Important:</strong> Changing your password will re-encrypt your vault.
-          Make sure you remember the new one.
-        </div>
-
-        <p class="field">
-          <label>Current password</label>
-          <input type="password" name="old_password" required>
-        </p>
-        <p class="field">
-          <label>New password</label>
-          <input type="password" name="new_password" required>
-        </p>
-        <p class="field">
-          <label>Confirm new password</label>
-          <input type="password" name="new_password2" required>
-        </p>
-
-        <button class="btn" type="submit">Change password</button>
-      </form>
-    </div>
-  </details>
-
-    <details style="margin-top:16px">
-    <summary class="btn btn-outline" style="cursor:pointer; list-style:none; width:100%; text-align:center; padding:8px 16px; color:#c0392b;">Delete account</summary>
-
-    <div class="card" style="margin-top:12px">
-      <form method="post" action="{% url 'delete_account' %}" class="form"
-            onsubmit="return confirm('This will permanently delete your account and all vault entries. Are you sure?')">
-        {% csrf_token %}
-
-        <div class="warning">
-          <strong>Warning:</strong> This permanently deletes your account and all vault entries. This cannot be undone.
-        </div>
-
-        <button class="btn" type="submit" style="background:#c0392b; color:#fff;">Yes, delete my account</button>
-      </form>
-    </div>
-  </details>   
+  <details class="acc danger"><summary>Delete account</summary><div class="body">
+    <form method="post" action="{% url 'delete_account' %}" class="form" style="margin-top:16px"
+          onsubmit="return confirm('This permanently deletes your account and every vault entry. Are you sure?')">{% csrf_token %}
+      <div class="warning" style="border-color:var(--rust)"><strong>This cannot be undone.</strong> Your account and all vault entries are deleted for good.</div>
+      <button class="btn btn-solid-danger" type="submit">Yes, delete my account</button>
+    </form></div></details>
   {% endif %}
 </div>
 {% endblock %}
