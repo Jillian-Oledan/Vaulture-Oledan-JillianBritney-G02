@@ -1,34 +1,94 @@
 # Vaulture
 
-A simple web-based password manager built with Django. Users store their private credentials in a personal vault that is locked by a master key. Everything sensitive is encrypted in the browser before it reaches the server.
+A simple password manager web app built with Django.
 
-## Features
+## Core Feature: Credential Storage
 
-- **Accounts:** register with validation (required fields, valid and unique email/username, matching passwords), log in, log out, and clear success/error messages. Passwords are hashed with Django's built-in authentication.
-- **Role-based dashboards:** `admin` and `customer` roles. Each role lands on its own dashboard, and typing another role's URL redirects you away.
-- **Profile:** view and edit your own name, email, contact number, and photo.
-- **Password vault (customer dashboard):**
-  - Create a master key on first use and unlock with it on later visits
-  - Add, view, edit, and delete logins and secure notes
-  - Search by title, show/hide passwords, and copy to clipboard
-  - Built-in password generator
-- **Admin dashboard:** overview of registered users. The Django admin site is not used as the main panel.
+Users save their website **logins** and **secure notes** in a personal vault.
 
-## How the security works
+- Each user unlocks their vault with one **master password**.
+- The username, password, URL and notes are **encrypted** (AES-256-GCM) before they are saved.
+- Customers can **add, view, edit and delete** their own entries.
+- Admins see user totals and the account list, but **never** vault contents.
+- The master password **cannot be recovered**. If it is lost, the vault cannot be read.
 
-- The master key never leaves the browser and is never stored.
-- The browser derives an AES-256-GCM key from it using PBKDF2 and a per-user random salt.
-- Usernames, passwords, URLs, and notes are encrypted client-side. The server only stores ciphertext (plus the entry title, used for search).
-- Each user can only access their own entries.
-- **There is no master key recovery.** If it is forgotten, the vault cannot be decrypted.
+## Setup Steps
 
-## Tech stack
+1. Clone the repo:
+   ```
+   git clone https://github.com/Jillian-Oledan/Vaulture-Oledan-JillianBritney-G02.git
+   cd Vaulture-Oledan-JillianBritney-G02
+   ```
+2. Create and activate a virtual environment:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate
+   ```
+3. Install the packages:
+   ```
+   pip install -r requirements.txt
+   ```
+4. Copy `.env.example` to `.env`. For local use, keep `DJANGO_DEBUG=True`.
+5. Create the database tables:
+   ```
+   python manage.py migrate
+   ```
+6. Create the test accounts (see **Test Accounts** below):
+   ```
+   python manage.py ensure_test_accounts
+   ```
+7. Start the server and open http://127.0.0.1:8000:
+   ```
+   python manage.py runserver
+   ```
 
-Django (backend and templates), PostgreSQL via Supabase, Web Crypto API, HTML/CSS.
+## How to Run the Tests
 
-
-## Running the tests
-.venv\Scripts\activate
-pip install -r requirements.txt
+```
 python manage.py test
-# DB host cannot create test_<name> (e.g. Supabase pooler, port 6543)? Use the direct connection (port 5432) in .env.
+```
+
+- There are **17 tests**. They cover valid input, invalid input, login required, and blocked access to another user's entries.
+- Tests use a temporary database, so your real data is safe.
+- All tests should show **OK**.
+
+## Deployment Link
+
+**https://vaulture-app.onrender.com/**
+
+The site is on free hosting. If it was idle, the first load can take about a minute.
+
+## Test Accounts
+
+Test passwords only.
+
+| Role | Login | Password |
+|---|---|---|
+| Admin | `admin1` | `VaultDemo-2026!` |
+| Customer | `customer1@example.com` | `VaultDemo-2026!` |
+| Customer | `customer2@example.com` | `VaultDemo-2026!` |
+
+## Deployment Steps
+
+Hosted on **Render** with a **Supabase** (PostgreSQL) database.
+
+1. **Database:** In Supabase, copy the **Session pooler** connection string (port 5432).
+2. **Web service:** In Render, create a **New Web Service** from the `main` branch.
+   - Build command: `./build.sh`
+   - Start command: `gunicorn YOURPROJECT.wsgi:application --workers 1 --threads 2 --timeout 120`
+   - Instance type: Free
+3. **Environment variables** (set in Render, never in the code):
+
+   | Key | Value |
+   |---|---|
+   | `DJANGO_SECRET_KEY` | a long random value |
+   | `DATABASE_URL` | the Supabase Session pooler string |
+   | `DJANGO_ALLOWED_HOSTS` | `.onrender.com` |
+   | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://*.onrender.com` |
+
+4. **Deploy:** `build.sh` installs the packages, runs `collectstatic` and runs `migrate` on every deploy.
+5. **Test accounts:** Run once from your computer, with `DATABASE_URL` in your `.env` pointing to Supabase:
+   ```
+   python manage.py ensure_test_accounts
+   ```
+6. **Check:** Open the link, log in with a test account, and add an entry.
